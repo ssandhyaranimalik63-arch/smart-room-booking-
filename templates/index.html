@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Room Booking</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 22px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 35px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px #00000012;
+        }
+
+        h2 {
+            color: #172554;
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-top: 7px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 20px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #result {
+            margin-top: 22px;
+            padding: 18px;
+            background: #eff6ff;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart Room Booking</h1>
+    <p>Find and book your perfect room</p>
+</header>
+
+<div class="container">
+
+    <h2>Book Your Room</h2>
+
+    <form id="bookingForm">
+
+        <label>Number of Members</label>
+        <input type="number" id="members"
+               min="1" max="6" value="2" required>
+
+        <label>Room Size (Square Feet)</label>
+        <input type="number" id="room_size"
+               min="100" max="600" value="300" required>
+
+        <label>Number of Days</label>
+        <input type="number" id="days"
+               min="1" max="10" value="2" required>
+
+        <label>Select Room Type</label>
+        <select id="room_type">
+            <option value="Standard">Standard</option>
+            <option value="Deluxe">Deluxe</option>
+            <option value="Premium">Premium</option>
+        </select>
+
+        <button type="submit">Predict Room Price</button>
+
+    </form>
+
+    <div id="result">
+        <h3>Booking Price Estimate</h3>
+        <p id="price"></p>
+        <p id="details"></p>
+        <button id="bookButton" onclick="confirmBooking()">
+            Confirm Booking (Demo)
+        </button>
+        <p id="confirmation"></p>
+    </div>
+
+</div>
+
+<script>
+
+    let estimatedPrice = 0;
+
+let currentBooking = {};
+
+document.getElementById("bookingForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    currentBooking = {
+        members: Number(document.getElementById("members").value),
+        room_size: Number(document.getElementById("room_size").value),
+        days: Number(document.getElementById("days").value),
+        room_type: document.getElementById("room_type").value
+    };
+
+    const result = document.getElementById("result");
+    result.style.display = "block";
+
+    document.getElementById("price").innerText = "Calculating price...";
+    document.getElementById("confirmation").innerText = "";
+
+    try {
+        const response = await fetch("/api/predict", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(currentBooking)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Prediction failed");
+        }
+
+        estimatedPrice = data.predicted_price;
+
+        document.getElementById("price").innerText =
+            "Estimated Price: ₹" + estimatedPrice;
+
+        document.getElementById("details").innerText =
+            data.members + " members | " +
+            data.room_size + " sq.ft | " +
+            data.days + " days | " +
+            data.room_type;
+
+        document.getElementById("bookButton").style.display = "block";
+
+    } catch(error) {
+        document.getElementById("price").innerText =
+            "Error: " + error.message;
+
+        document.getElementById("bookButton").style.display = "none";
+    }
+});
+
+
+async function confirmBooking() {
+
+    const button = document.getElementById("bookButton");
+    button.disabled = true;
+    button.innerText = "Saving Booking...";
+
+    try {
+        const response = await fetch("/api/book", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(currentBooking)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Booking failed");
+        }
+
+        document.getElementById("confirmation").innerText =
+            "Booking Confirmed! Booking ID: " + data.booking_id +
+            " | Amount: ₹" + data.predicted_price +
+            ". Demo booking only. No real payment made.";
+
+    } catch(error) {
+        document.getElementById("confirmation").innerText =
+            "Error: " + error.message;
+    }
+
+    button.disabled = false;
+    button.innerText = "Confirm Booking (Demo)";
+}
+</script>
